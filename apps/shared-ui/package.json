@@ -1,0 +1,9 @@
+{
+  "name": "@alby/shared-ui",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": { "typecheck": "tsc --noEmit -p ." },
+  "peerDependencies": { "react": "^19.0.0", "@supabase/supabase-js": "^2.45.0" }
+}

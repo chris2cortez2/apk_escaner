@@ -1,0 +1,27 @@
+# Producción gratuita en la VM de Oracle: API + worker + Caddy (HTTPS con Let's Encrypt).
+# Uso (desde la raíz del repo en la VM):
+#   docker compose -f infrastructure/oracle/compose.caddy.yml up -d --build
+services:
+  api:
+    build: { context: ../.., dockerfile: backend/Dockerfile }
+    env_file: [../../.env]
+    restart: unless-stopped
+    expose: ["8000"]
+  worker:
+    build: { context: ../.., dockerfile: backend/Dockerfile }
+    command: ["alby-worker"]
+    env_file: [../../.env]
+    restart: unless-stopped
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    env_file: [../../.env]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api]
+volumes:
+  caddy_data:
+  caddy_config:

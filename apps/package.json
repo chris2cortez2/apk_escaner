@@ -1,0 +1,9 @@
+{
+  "name": "alby-apps",
+  "private": true,
+  "workspaces": ["shared-ui", "web-admin", "mobile"],
+  "scripts": {
+    "build": "npm run build -w web-admin && npm run build -w mobile",
+    "typecheck": "npm run typecheck -w shared-ui"
+  }
+}

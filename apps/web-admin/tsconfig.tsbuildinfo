@@ -1,0 +1,1 @@
+{"root":["./src/main.tsx","../shared-ui/src/api.ts","../shared-ui/src/auth.tsx","../shared-ui/src/index.ts","../shared-ui/src/quantities.ts","../shared-ui/src/router.ts","../shared-ui/src/screens/OrdersScreen.tsx","../shared-ui/src/screens/ReviewScreen.tsx"],"version":"5.9.3"}

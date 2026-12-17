@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ALBY SmartScan</string>
+    <string name="title_activity_main">ALBY SmartScan</string>
+    <string name="package_name">com.alby.smartscan</string>
+    <string name="custom_url_scheme">com.alby.smartscan</string>
+</resources>

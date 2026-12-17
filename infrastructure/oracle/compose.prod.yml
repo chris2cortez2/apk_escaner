@@ -1,0 +1,19 @@
+# Producción en la VM de Oracle: API + worker contra Supabase, publicados vía Cloudflare Tunnel.
+services:
+  api:
+    build: { context: ../.., dockerfile: backend/Dockerfile }
+    env_file: [../../.env]
+    restart: unless-stopped
+    expose: ["8000"]
+  worker:
+    build: { context: ../.., dockerfile: backend/Dockerfile }
+    command: ["alby-worker"]
+    env_file: [../../.env]
+    restart: unless-stopped
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    restart: unless-stopped
+    depends_on: [api]

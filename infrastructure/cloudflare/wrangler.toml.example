@@ -1,0 +1,7 @@
+name = "alby-api-proxy"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+API_ORIGIN = "https://api-origen.tu-dominio.com"
+ALLOWED_ORIGINS = "https://alby-admin.pages.dev,capacitor://localhost,https://localhost"
