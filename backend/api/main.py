@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from api.routers import ai, catalog, dashboard, documents, jobs, orders, system
+from api.routers import ai, catalog, dashboard, documents, files, google, jobs, orders, system, users
 from core.config import get_settings
 from core.db import close_pool, open_pool
 from core.errors import AppError, app_error_handler
@@ -35,7 +35,7 @@ def create_app() -> FastAPI:
             "code": "validation_error", "message": "Datos inválidos",
             "details": {"errors": [{"loc": e["loc"], "msg": e["msg"]} for e in exc.errors()]}})
 
-    for r in (system, dashboard, documents, jobs, orders, catalog, ai):
+    for r in (system, dashboard, documents, jobs, orders, catalog, ai, google, files, users):
         app.include_router(r.router, prefix="/api/v1")
     return app
 

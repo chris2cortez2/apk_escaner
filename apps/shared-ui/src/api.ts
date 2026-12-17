@@ -25,11 +25,21 @@ export function saveServerConfig(cfg: ServerConfig) {
   window.location.reload();
 }
 export const API_URL = serverConfig.apiUrl.replace(/\/$/, "");
-export const supabase = createClient(serverConfig.supabaseUrl, serverConfig.supabaseAnonKey);
+// PKCE: el inicio con Google vuelve con ?code=... y supabase-js lo canjea por la sesión.
+export const supabase = createClient(serverConfig.supabaseUrl, serverConfig.supabaseAnonKey, {
+  auth: { flowType: "pkce", detectSessionInUrl: true, persistSession: true, autoRefreshToken: true },
+});
 
 export type Role = "viewer" | "operator" | "supervisor" | "admin";
 export const ROLE_RANK: Record<Role, number> = { viewer: 1, operator: 2, supervisor: 3, admin: 4 };
 export type Me = { id: string; organization_id: string; full_name: string; role: Role };
+export type GoogleAccount = { id: string; email: string; status: "connected" | "error"; use_for_storage: boolean;
+  created_at: string };
+export type UserRow = { id: string; full_name: string; role: Role; active: boolean; email: string | null;
+  created_at: string };
+export type Invitation = { id: string; email: string; full_name: string | null; role: Role; created_at: string };
+export const ROLE_LABEL: Record<Role, string> = {
+  viewer: "Consulta", operator: "Operador", supervisor: "Supervisor", admin: "Administrador" };
 
 export type DocStatus =
   | "uploaded" | "queued" | "processing" | "review_required" | "confirmed" | "synced" | "failed_pending";
@@ -71,7 +81,8 @@ export async function api<T>(path: string, init: RequestInit & { idempotencyKey?
   const { data } = await supabase.auth.getSession();
   const headers = new Headers(init.headers);
   if (data.session) headers.set("Authorization", `Bearer ${data.session.access_token}`);
-  if (init.body) headers.set("Content-Type", "application/json");
+  // FormData (fotos) define su propio Content-Type con el separador multipart
+  if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
   if (init.idempotencyKey) headers.set("Idempotency-Key", init.idempotencyKey);
   let res: Response;
   try {

@@ -29,7 +29,12 @@ os.environ.update({
     "DATABASE_URL": TEST_URL,
     "SUPABASE_JWT_SECRET": JWT_SECRET,
     "SUPABASE_URL": "",
-    "TOKEN_ENCRYPTION_KEYS": "",
+    "TOKEN_ENCRYPTION_KEYS": "q3UgQ4mRk1m3PZ0nY8dB2yq4Gm8xL6rT0vS5wZ1aC7E=",
+    "GOOGLE_CLIENT_ID": "test-client.apps.googleusercontent.com",
+    "GOOGLE_CLIENT_SECRET": "test-secret",
+    "GOOGLE_REDIRECT_URI": "http://test/api/v1/google/callback",
+    "PUBLIC_API_URL": "http://test",
+    "WEB_ADMIN_URL": "https://panel.test",
 })
 
 ALBY = uuid.UUID("00000000-0000-4000-8000-0000000a1b11")

@@ -23,6 +23,9 @@ class UploadUrlIn(BaseModel):
 
 
 class UploadUrlOut(BaseModel):
+    # direct: el teléfono sube al bucket con la URL firmada y luego llama a /documents/upload.
+    # api: la organización guarda las fotos en Google Drive; el teléfono envía la foto a /documents/upload-file.
+    mode: Literal["direct", "api"] = "direct"
     storage_key: str
     upload_url: str
     token: str | None

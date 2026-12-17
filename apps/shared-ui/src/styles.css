@@ -50,3 +50,7 @@ td.calc.ok { color: var(--ok); } td.calc.mismatch { color: var(--bad); font-weig
   table.items tr { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; padding: 4px; background: var(--card); }
 }
 .server { color: var(--muted); } .server label { display: grid; gap: 4px; margin-top: 8px; } .server button { margin-top: 10px; }
+.login .google { display: flex; align-items: center; justify-content: center; gap: 10px; background: #fff; color: #1f1f1f; border: 1px solid #747775; font-weight: 500; }
+.login .google:disabled { opacity: .6; }
+.login .divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: .85em; margin: 0; }
+.login .divider::before, .login .divider::after { content: ""; flex: 1; border-top: 1px solid var(--line, #ddd); }

@@ -3,7 +3,7 @@
 Digitalización de las **Órdenes de Proceso** manuscritas de Centro Textil ALBY S.R.L.: foto desde Android,
 reconocimiento multimodelo, revisión humana obligatoria y sincronización con Google Sheets.
 
-Estado: **Fase 3 (aplicaciones)** completada. Arquitectura aprobada en el documento de Fase 1.
+Estado: **Fase 3.1** completada (aplicaciones + inicio con Google y fotos en Google Drive). Arquitectura aprobada en el documento de Fase 1.
 
 | Componente | Carpeta | Estado |
 | --- | --- | --- |
@@ -12,8 +12,8 @@ Estado: **Fase 3 (aplicaciones)** completada. Arquitectura aprobada en el docume
 | Worker de trabajos | `backend/worker` | Fase 2 ✔ (sin OCR aún) |
 | Reglas ALBY (lab/planta, baño) | `backend/domain` | Fase 2 ✔ |
 | Interfaz de adaptadores de IA | `backend/adapters`, `backend/orchestrator` | Interfaz ✔, motores en Fase 4 |
-| Panel web | `apps/web-admin` | Fase 3 ✔ (dashboard, documentos, revisión, órdenes, catálogo) |
-| App Android | `apps/mobile` | Fase 3 ✔ (cámara, cola offline, revisión, APK debug) |
+| Panel web | `apps/web-admin` | Fase 3.1 ✔ (dashboard, documentos, revisión, órdenes, catálogo, cuentas Google, usuarios) |
+| App Android | `apps/mobile` | Fase 3.1 ✔ (cámara, cola offline, revisión, Continuar con Google, APK debug) |
 | Componentes compartidos | `apps/shared-ui` | Fase 3 ✔ |
 | Google Sheets / OAuth | `backend/integrations/google` | Fase 6 |
 

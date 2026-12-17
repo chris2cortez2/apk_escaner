@@ -44,6 +44,7 @@ export const putItem = (item: QueueItem) => tx("readwrite", (s) => s.put(item));
 export const removeItem = (id: string) => tx("readwrite", (s) => s.delete(id));
 
 let running: Promise<void> | null = null;
+const API_UPLOAD = "via-api";   // marca: la foto se envía a la API (Drive), no al bucket
 
 /** Envía los pendientes en orden. Un solo envío a la vez aunque se llame varias veces. */
 export function syncQueue(onChange?: () => void): Promise<void> {
@@ -58,19 +59,35 @@ async function doSync(onChange?: () => void) {
       await putItem({ ...item, status: "uploading", error: undefined }); onChange?.();
       let { storageKey } = item;
       if (!storageKey) {
-        const u = await api<{ storage_key: string; upload_url: string; token: string | null }>("/documents/upload-url", {
-          method: "POST", body: JSON.stringify({ mime_type: item.mime, client_request_id: item.id }) });
-        if (!u.upload_url.startsWith("memory://")) {   // memory:// = backend de desarrollo sin Supabase
-          const { error } = await supabase.storage.from("documents").uploadToSignedUrl(u.storage_key, u.token ?? "", item.blob,
-            { contentType: item.mime });
-          if (error) throw new Error(`Subida fallida: ${error.message}`);
+        const u = await api<{ mode: "direct" | "api"; storage_key: string; upload_url: string; token: string | null }>(
+          "/documents/upload-url", { method: "POST", body: JSON.stringify({ mime_type: item.mime, client_request_id: item.id }) });
+        if (u.mode === "api") {
+          storageKey = API_UPLOAD;
+        } else {
+          if (!u.upload_url.startsWith("memory://")) {   // memory:// = backend de desarrollo sin Supabase
+            const { error } = await supabase.storage.from("documents").uploadToSignedUrl(u.storage_key, u.token ?? "", item.blob,
+              { contentType: item.mime });
+            if (error) throw new Error(`Subida fallida: ${error.message}`);
+          }
+          storageKey = u.storage_key;
         }
-        storageKey = u.storage_key;
         await putItem({ ...item, status: "uploading", storageKey });
       }
-      const doc = await api<{ id: string }>("/documents/upload", { method: "POST", body: JSON.stringify({
-        storage_key: storageKey, sha256: item.sha256, mime_type: item.mime, size_bytes: item.size,
-        client_request_id: item.id, captured_at: item.capturedAt }) });
+      let doc: { id: string };
+      if (storageKey === API_UPLOAD) {
+        // La organización guarda las fotos en Google Drive: la foto pasa por el servidor, que tiene el permiso.
+        // Si se repite tras un corte, el servidor reconoce el client_request_id y no duplica.
+        const form = new FormData();
+        form.append("file", item.blob, `${item.id}.jpg`);
+        form.append("client_request_id", item.id);
+        form.append("sha256", item.sha256);
+        form.append("captured_at", item.capturedAt);
+        doc = await api<{ id: string }>("/documents/upload-file", { method: "POST", body: form });
+      } else {
+        doc = await api<{ id: string }>("/documents/upload", { method: "POST", body: JSON.stringify({
+          storage_key: storageKey, sha256: item.sha256, mime_type: item.mime, size_bytes: item.size,
+          client_request_id: item.id, captured_at: item.capturedAt }) });
+      }
       const job = await api<Job>(`/documents/${doc.id}/process`, { method: "POST", idempotencyKey: `proc-${item.id}` })
         .catch((e: ApiError) => { if (e.code === "invalid_state") return null; throw e; });
       await putItem({ ...item, status: "sent", storageKey, documentId: doc.id, jobId: job?.id });

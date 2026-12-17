@@ -1,7 +1,7 @@
 {
   "name": "@alby/mobile",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -13,6 +13,8 @@
   "dependencies": {
     "@alby/shared-ui": "*",
     "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
     "@capacitor/camera": "^9.0.1",
     "@capacitor/core": "^9.2.0",
     "@supabase/supabase-js": "^2.45.0",

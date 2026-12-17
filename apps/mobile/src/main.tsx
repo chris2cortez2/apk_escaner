@@ -5,6 +5,7 @@ import {
   type DocumentRow, type Results,
 } from "@alby/shared-ui";
 import { quickQuality, sha256, takePhoto } from "./capture";
+import { setupGoogleLogin } from "./googleLogin";
 import { listQueue, putItem, removeItem, syncQueue, type QueueItem } from "./queue";
 import "./mobile.css";
 
@@ -184,6 +185,7 @@ function App() {
     </div>);
 }
 
+setupGoogleLogin();
 createRoot(document.getElementById("root")!).render(
   <StrictMode><AuthProvider><AuthGate title="ALBY SmartScan"><App /></AuthGate></AuthProvider></StrictMode>,
 );

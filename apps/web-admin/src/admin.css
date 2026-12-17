@@ -14,3 +14,4 @@
   .shell nav { flex-direction: row; flex-wrap: wrap; align-items: center; }
   .shell nav .who { margin-top: 0; }
 }
+.accounts h3 { margin-top: 24px; } .accounts .hint { max-width: 760px; }

@@ -1,9 +1,10 @@
 import { StrictMode, useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  api, AuthGate, AuthProvider, go, OrderDetail, OrdersScreen, ReviewScreen, STATUS_LABEL, useAuth, useRoute,
+  api, AuthGate, ROLE_LABEL, AuthProvider, go, OrderDetail, OrdersScreen, ReviewScreen, STATUS_LABEL, useAuth, useRoute,
   type DocumentRow, type DocStatus,
 } from "@alby/shared-ui";
+import { GoogleAdmin, UsersAdmin } from "./accounts";
 import "./admin.css";
 
 const NAV: [string, string, "viewer" | "operator" | "admin"][] = [
@@ -134,8 +135,6 @@ function AIAdmin() {
   </div>);
 }
 
-const Pending = ({ text }: { text: string }) => <p className="hint">{text}</p>;
-
 function Shell() {
   const { me, signOut, can } = useAuth();
   const [section = "dashboard", id] = useRoute();
@@ -147,7 +146,7 @@ function Shell() {
         <strong className="brand">ALBY SmartScan</strong>
         {NAV.filter(([, , r]) => can(r)).map(([k, label]) => (
           <a key={k} href={`#/${k}`} className={page === k ? "active" : ""}>{label}</a>))}
-        <span className="who">{me?.full_name} · {me?.role}</span>
+        <span className="who">{me?.full_name} · {me ? ROLE_LABEL[me.role] : ""}</span>
         <button onClick={signOut}>Salir</button>
       </nav>
       <main>
@@ -158,8 +157,8 @@ function Shell() {
         {page === "catalog" && <Catalog />}
         {page === "fields" && <FieldsConfig />}
         {page === "ai" && <AIAdmin />}
-        {page === "google" && <Pending text="La conexión de cuentas Google y la sincronización con Sheets se implementan en la Fase 6." />}
-        {page === "users" && <Pending text="Por ahora los usuarios se crean en Supabase (Authentication) y se enlazan con el SQL de docs/instalacion.md. La gestión desde el panel llega en la Fase 5." />}
+        {page === "google" && <GoogleAdmin />}
+        {page === "users" && <UsersAdmin />}
       </main>
     </div>
   );

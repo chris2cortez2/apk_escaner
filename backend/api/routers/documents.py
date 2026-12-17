@@ -1,10 +1,11 @@
 """Documentos: subida, procesamiento, revisión y confirmación."""
+import hashlib
 import json
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
 from psycopg import errors as pgerr
 from pydantic import BaseModel, Field
 
@@ -15,6 +16,7 @@ from core.db import get_conn
 from core.errors import AppError, not_found
 from domain.quantities import check_plant_quantity, parse_bath_liters, parse_decimal, parse_unit
 from domain.roles import Role
+from integrations.google import drive
 from integrations.storage import StorageBackend, get_storage
 
 router = APIRouter(prefix="/documents", tags=["documentos"])
@@ -53,12 +55,54 @@ async def list_documents(user: CurrentUser = Depends(require_role(Role.viewer)),
 
 @router.post("/upload-url", response_model=UploadUrlOut)
 async def create_upload_url(body: UploadUrlIn, user: CurrentUser = Depends(require_role(Role.operator)),
-                            storage: StorageBackend = Depends(get_storage)):
-    """URL firmada para que el teléfono suba la foto original directo al bucket privado."""
+                            conn=Depends(get_conn), storage: StorageBackend = Depends(get_storage)):
+    """Indica cómo subir la foto: directo al bucket privado (URL firmada) o a través de la API (Drive)."""
+    if await drive.storage_account(conn, user.organization_id):
+        return UploadUrlOut(mode="api", storage_key="", upload_url="/api/v1/documents/upload-file", token=None,
+                            expires_in=0)
     today = date.today()
     key = f"{user.organization_id}/originals/{today:%Y/%m}/{uuid4()}.{EXT[body.mime_type]}"
     signed = await storage.create_signed_upload(key)
     return UploadUrlOut(storage_key=key, upload_url=signed.url, token=signed.token, expires_in=signed.expires_in)
+
+
+async def _existing(conn, user: CurrentUser, client_request_id: str, sha256: str) -> DocumentOut | None:
+    """Reintento del mismo envío (cola offline): respuesta idéntica. Misma foto con otro envío: duplicado."""
+    cur = await conn.execute(
+        "select id, status::text from documents where organization_id = %s and client_request_id = %s",
+        (user.organization_id, client_request_id))
+    if row := await cur.fetchone():
+        return DocumentOut(id=row["id"], status=row["status"], created=False)
+    cur = await conn.execute(
+        "select id from documents where organization_id = %s and sha256 = %s", (user.organization_id, sha256))
+    if row := await cur.fetchone():
+        raise AppError(409, "duplicate_document", "Esta foto ya fue registrada", {"document_id": str(row["id"])})
+    return None
+
+
+async def _template_id(conn, user: CurrentUser, template: str) -> UUID:
+    cur = await conn.execute(
+        "select id from form_templates where organization_id = %s and name = %s and active "
+        "order by version desc limit 1", (user.organization_id, template))
+    tpl = await cur.fetchone()
+    if not tpl:
+        raise AppError(400, "unknown_template", f"Plantilla desconocida: {template}")
+    return tpl["id"]
+
+
+async def _insert_document(conn, request: Request, user: CurrentUser, template_id: UUID, key: str, sha256: str,
+                           mime_type: str, size: int, client_request_id: str,
+                           captured_at: datetime | None) -> DocumentOut:
+    cur = await conn.execute(
+        "insert into documents (organization_id, template_id, storage_original_key, sha256, mime_type, size_bytes, "
+        "client_request_id, captured_at, captured_by) values (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
+        "returning id, status::text",
+        (user.organization_id, template_id, key, sha256, mime_type, size, client_request_id, captured_at, user.id))
+    row = await cur.fetchone()
+    await audit(conn, org_id=user.organization_id, actor_id=user.id, action="document.upload",
+                entity="documents", entity_id=row["id"], after={"sha256": sha256, "storage": key.split(":")[0]},
+                ip=request.client.host if request.client else None)
+    return DocumentOut(id=row["id"], status=row["status"], created=True)
 
 
 @router.post("/upload", response_model=DocumentOut)
@@ -69,38 +113,46 @@ async def register_document(body: DocumentIn, request: Request, response: Respon
     from core.config import get_settings
     if body.size_bytes > get_settings().max_upload_bytes:
         raise AppError(413, "file_too_large", "La imagen supera el tamaño permitido")
-
-    # Reintento del mismo envío (p. ej. desde la cola offline): respuesta idéntica
-    cur = await conn.execute(
-        "select id, status::text from documents where organization_id = %s and client_request_id = %s",
-        (user.organization_id, body.client_request_id))
-    if row := await cur.fetchone():
-        return DocumentOut(id=row["id"], status=row["status"], created=False)
-
-    cur = await conn.execute(
-        "select id from documents where organization_id = %s and sha256 = %s", (user.organization_id, body.sha256))
-    if row := await cur.fetchone():
-        raise AppError(409, "duplicate_document", "Esta foto ya fue registrada", {"document_id": str(row["id"])})
-
-    cur = await conn.execute(
-        "select id from form_templates where organization_id = %s and name = %s and active "
-        "order by version desc limit 1", (user.organization_id, body.template))
-    tpl = await cur.fetchone()
-    if not tpl:
-        raise AppError(400, "unknown_template", f"Plantilla desconocida: {body.template}")
-
-    cur = await conn.execute(
-        "insert into documents (organization_id, template_id, storage_original_key, sha256, mime_type, size_bytes, "
-        "client_request_id, captured_at, captured_by) values (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
-        "returning id, status::text",
-        (user.organization_id, tpl["id"], body.storage_key, body.sha256, body.mime_type, body.size_bytes,
-         body.client_request_id, body.captured_at, user.id))
-    row = await cur.fetchone()
-    await audit(conn, org_id=user.organization_id, actor_id=user.id, action="document.upload",
-                entity="documents", entity_id=row["id"], after={"sha256": body.sha256},
-                ip=request.client.host if request.client else None)
+    if found := await _existing(conn, user, body.client_request_id, body.sha256):
+        return found
+    tpl = await _template_id(conn, user, body.template)
+    out = await _insert_document(conn, request, user, tpl, body.storage_key, body.sha256, body.mime_type,
+                                 body.size_bytes, body.client_request_id, body.captured_at)
     response.status_code = 201
-    return DocumentOut(id=row["id"], status=row["status"], created=True)
+    return out
+
+
+@router.post("/upload-file", response_model=DocumentOut)
+async def upload_file(request: Request, response: Response, file: UploadFile = File(...),
+                      client_request_id: str = Form(..., min_length=8, max_length=128),
+                      sha256: str = Form(..., pattern=r"^[0-9a-f]{64}$"),
+                      captured_at: datetime | None = Form(None), template: str = Form("orden_proceso"),
+                      user: CurrentUser = Depends(require_role(Role.operator)), conn=Depends(get_conn),
+                      storage: StorageBackend = Depends(get_storage)):
+    """Recibe la foto y la guarda en el Drive de la organización (o en el bucket si no hay Drive)."""
+    from core.config import get_settings
+    mime = file.content_type or ""
+    if mime not in EXT:
+        raise AppError(415, "unsupported_type", "Solo se aceptan fotos JPEG, PNG o WebP")
+    limit = get_settings().max_upload_bytes
+    data = await file.read(limit + 1)
+    if len(data) > limit:
+        raise AppError(413, "file_too_large", "La imagen supera el tamaño permitido")
+    if hashlib.sha256(data).hexdigest() != sha256:
+        raise AppError(422, "checksum_mismatch", "La foto llegó incompleta; vuelve a enviarla")
+    if found := await _existing(conn, user, client_request_id, sha256):
+        return found
+    tpl = await _template_id(conn, user, template)
+    stamp = (captured_at or datetime.now()).strftime("%Y%m%d-%H%M%S")
+    if account := await drive.storage_account(conn, user.organization_id):
+        key = await drive.upload(conn, account, f"orden-{stamp}-{sha256[:8]}.{EXT[mime]}", data, mime)
+    else:
+        key = f"{user.organization_id}/originals/{date.today():%Y/%m}/{uuid4()}.{EXT[mime]}"
+        await storage.upload(key, data, mime)
+    out = await _insert_document(conn, request, user, tpl, key, sha256, mime, len(data), client_request_id,
+                                 captured_at)
+    response.status_code = 201
+    return out
 
 
 @router.post("/{doc_id}/process", response_model=JobOut, status_code=202)
